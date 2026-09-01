@@ -11,9 +11,19 @@
 **Настройки → Прокси** → «Использовать прокси»:
 
 - **Тип прокси** — HTTP или SOCKS5;
-- **IP и порт** — например `127.0.0.1:9050` (стандартный порт TOR).
+- **IP и порт** — например `127.0.0.1:9050` (стандартный порт TOR);
+- **Авторизация** — логин и пароль прокси в формате `login:password`.
+  Оставьте пустым, если прокси не требует авторизации.
 
 Через глобальный прокси идут **все** запросы TorrentMonitor к трекерам.
+
+> **Если прокси требует авторизацию, а поле не заполнено** — прокси разрывает
+> соединение (HTTP-прокси отвечает `407`, SOCKS5 просто закрывает сокет).
+> Тело ответа приходит пустым, и движки трекеров сообщают об этом невнятно:
+> `Не удалось получить RSS ленту трекера`, `Не удалось получить страницу
+> авторизацию трекера`, `Не могу получить доступ к трекеру`. Начиная с
+> 3.0-fork.2 TM дополнительно пишет отдельное предупреждение от источника
+> «Прокси» и показывает состояние прокси на экране **Тестирование**.
 
 ## Индивидуальные прокси и зеркала (`config.xml`)
 
@@ -46,6 +56,7 @@
             <use>yes</use>
             <type>socks5</type>
             <address>192.168.1.220:8118</address>
+            <auth>login:password</auth>
             <mirror_address>google.ru</mirror_address>
         </lostfilm.tv>
     </proxy>
@@ -55,7 +66,11 @@
 - `use` — `yes`/`no`;
 - `type` — `http` или `socks5`;
 - `address` — IP:порт прокси;
+- `auth` (необязательно) — логин и пароль прокси в формате `login:password`;
 - `mirror_address` (необязательно) — зеркало, на которое ходить через этот прокси.
+
+Если `address` не указан, берутся адрес, тип и авторизация глобального прокси —
+секция тогда работает только как переключатель `use` для конкретного трекера.
 
 Секций может быть несколько — по одной на трекер. Индивидуальная настройка
 имеет приоритет над глобальным прокси.
@@ -74,31 +89,35 @@ Docker-проекта: [TOR-and-Transmission](https://github.com/alfonder/torren
 Учтите, что через TOR трекеры отвечают заметно медленнее — при таймаутах
 увеличьте «Таймаут HTTP-запросов» в **Настройки → Расширенные**.
 
-## FlareSolverr / Byparr
+## FlareSolverr
 
 Некоторые трекеры прячутся за Cloudflare, который блокирует автоматические запросы.
-[FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) и его форк
-[Byparr](https://github.com/ThePhaseless/Byparr) решают задачу Cloudflare в реальном
+[FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) решает задачу Cloudflare в реальном
 браузере и отдают TM готовые cookies.
 
-1. Запустите FlareSolverr или Byparr — обычно это Docker-контейнер, порт 8191:
+1. Запустите FlareSolverr — обычно это Docker-контейнер, порт 8191:
 
    ```yaml
    services:
-     byparr:
-       image: ghcr.io/thephaseless/byparr:latest
-       container_name: byparr
+     flaresolverr:
+       image: ghcr.io/flaresolverr/flaresolverr:latest
+       container_name: flaresolverr
        restart: unless-stopped
        ports:
          - "8191:8191"
    ```
 
-   Либо FlareSolverr: образ `ghcr.io/flaresolverr/flaresolverr:latest`, тот же порт.
+   Подойдёт и форк [Byparr](https://github.com/ThePhaseless/Byparr) —
+   образ `ghcr.io/thephaseless/byparr:latest`, тот же порт.
 
-2. В TM: **Настройки → Расширенные → FlareSolverr / Byparr URL** →
-   `http://byparr:8191` (или `http://127.0.0.1:8191`).
+2. В TM: **Настройки → Расширенные → FlareSolverr URL** →
+   `http://flaresolverr:8191` (или `http://127.0.0.1:8191`).
 
 Если поле пустое, обход Cloudflare не используется.
+
+Настроенный прокси пробрасывается и в FlareSolverr — вместе с авторизацией,
+если она задана. Учтите, что через прокси ходит браузер FlareSolverr, а не TM,
+поэтому прокси должен быть доступен из его контейнера.
 
 ---
 
